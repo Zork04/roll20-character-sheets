@@ -152,10 +152,13 @@ const isAlphaNumericWithSpaces = async (attr) => {
 };
 
 // Number Validation
-const numbersOnly = async (attr) => {
+const numbersOnly = async (attr, isDec) => {
   // numbers and/or - + symbols before number are allowed
-  // add a `(?:\.[0-9]+)?` after the `[0-9]+` bit if decimals are allowed
-  return /^[-+]?[0-9]+$/.test(attr) ? 1 : 0;
+  if (isDec) {
+    return /^[-+]?[0-9]+(?:\.[0-9]+)?$/.test(attr) ? 1 : 0;
+  } else {
+    return /^[-+]?[0-9]+$/.test(attr) ? 1 : 0;
+  }
 };
 
 // generate a unique ID 100 % of the time
@@ -187,7 +190,7 @@ on('change:character_name', async (eventInfo) => {
 
 // Validate input for +/- adjustment
 on(
-  'change:armortype_magic change:armortype2_magic change:armorshield_magic change:armorhelmet_magic change:armorother_magic change:armorother2_magic change:armorother3_magic change:armorother4_magic change:armorother5_magic change:armorother6_magic change:armorshield_mod change:armorother_mod change:armorother2_mod change:armorother3_mod change:armorother4_mod change:armorother5_mod change:armorother6_mod change:repeating_equipment:equipment_armor_mod change:repeating_equipment:equipment_armor_magic, change:hitpoints_1_class, change:hitpoints_2_class, change:hitpoints_3_class',
+  'change:armortype_magic change:armortype2_magic change:armorshield_magic change:armorhelmet_magic change:armorother_magic change:armorother2_magic change:armorother3_magic change:armorother4_magic change:armorother5_magic change:armorother6_magic change:armorshield_mod change:armorother_mod change:armorother2_mod change:armorother3_mod change:armorother4_mod change:armorother5_mod change:armorother6_mod change:repeating_equipment:equipment_armor_mod change:repeating_equipment:equipment_armor_magic change:hitpoints_1_class change:hitpoints_2_class change:hitpoints_3_class',
   async (eventInfo) => {
     // clog(`Δ detected: ${eventInfo.sourceAttribute}`);
     const id = eventInfo.sourceAttribute.split('_')[2];
@@ -216,9 +219,13 @@ on(
       'hitpoints_3_class',
     ]);
     const output = {};
+    let isDec = 0;
     const attr = v[`${eventInfo.sourceAttribute}`];
+    if (`${eventInfo.sourceAttribute} === 'hitpoints_1_class' || ${eventInfo.sourceAttribute} === 'hitpoints_2_class' || ${eventInfo.sourceAttribute} === 'hitpoints_3_class'`) {
+      isDec = 1;
+    }
     // validate input
-    const isNumber = await numbersOnly(attr);
+    const isNumber = await numbersOnly(attr, isDec);
     // clog(`NUMBER?: ${isNumber}`);
     // write to a hidden checkbox in html ie 'X_error', CSS to style
     output[`${eventInfo.sourceAttribute}_error`] = isNumber;
@@ -226,8 +233,10 @@ on(
   },
 );
 
+// DO NOT FORGET TO UPDATE MACRO IN ALL LOCATIONS
+// HTML, weaponMacroUpdate(), and sheet.json
 const attackMacroDefault =
-  '&{template:attacks} {{color=@{color_option}}} {{name=@{character_name}}} {{subtag=@{weapon_name}}} {{dual=@{weapon_dual}}} {{attack1=[[ 1d20 + ( @{weapon_backstab_bonus}[BACKSTAB] ) + ( @{weapon_tohitbonus}[HIT_BON] ) + ( @{weapon_prof_pen}[PROF_PEN] ) + ( @{weapon_dual_pen}[DUAL_PEN] ) + ( @{weapon_magicbonus}[MAG_BON] ) + ( ?{To Hit Modifier?|0}[MISC_MOD] ) ]]}} {{damagevsSMchatmenu=@{weapon_damagesmallmedium_chat_menu}}} {{damagevsLchatmenu=@{weapon_damagelarge_chat_menu}}} {{critdamagevsSMchatmenu=@{weapon_critdamagesmallmedium_chat_menu}}} {{critdamagevsLchatmenu=@{weapon_critdamagelarge_chat_menu}}} {{WeaponNotes=@{weapon_notes}}} {{backstab=[[ @{weapon_backstab_mult} ]]}} {{damagetype=@{weapon_attackdmgtype}}} {{rate=@{weapon_rateoffire}}} {{range=@{weapon_range}}} {{length=@{weapon_length}}} {{space=@{weapon_space}}} {{speed=@{weapon_speed}}} {{ammo=[[ @{weapon_ammo} ]]/[[ @{weapon_ammo|max} ]]}} {{crit=[[ @{toggle_critdamage} ]]}} @{weapon_tohitacadj}';
+  '&{template:attacks} {{color=@{color_option}}} {{name=@{character_name}}} {{subtag=@{weapon_name}}} {{dual=@{weapon_dual}}} {{attack1=[[ 1d20 + ( @{weapon_backstab_bonus}[BACKSTAB] ) + ( @{weapon_tohitbonus}[HIT_BON] ) + ( @{weapon_prof_pen}[PROF_PEN] ) + ( @{weapon_dual_pen}[DUAL_PEN] ) + ( @{weapon_magicbonus}[MAG_BON] ) + ( ?{To Hit Modifier?|0}[MISC_MOD] ) ]]}} {{bestAChit=[[0]]}} {{damagevsSMchatmenu=@{weapon_damagesmallmedium_chat_menu}}} {{damagevsLchatmenu=@{weapon_damagelarge_chat_menu}}} {{critdamagevsSMchatmenu=@{weapon_critdamagesmallmedium_chat_menu}}} {{critdamagevsLchatmenu=@{weapon_critdamagelarge_chat_menu}}} {{WeaponNotes=@{weapon_notes}}} {{backstab=[[ @{weapon_backstab_mult} ]]}} {{damagetype=@{weapon_attackdmgtype}}} {{rate=@{weapon_rateoffire}}} {{range=@{weapon_range}}} {{length=@{weapon_length}}} {{space=@{weapon_space}}} {{speed=@{weapon_speed}}} {{ammoTracking=[[0]]}} {{ammo=[[0]]}} {{ammoMax=[[0]]}} {{ammoRaw=@{weapon_ammo}/@{weapon_ammo|max}}} {{crit=[[ @{toggle_critdamage} ]]}} @{weapon_tohitacadj}';
 
 const armorRowIDs = [
   'unarmored_row_id',
@@ -812,9 +821,9 @@ const migrateHP = async (current_version, final_version) => {
   const v = await getAttrsAsync(['hitpoints_max', 'hitpoints_1_class', 'hitpoints_2_class', 'hitpoints_3_class']);
   const output = {};
   const hitPointsMax = int(v.hitpoints_max);
-  const hitpoints_1_class = int(v.hitpoints_1_class);
-  const hitpoints_2_class = int(v.hitpoints_2_class);
-  const hitpoints_3_class = int(v.hitpoints_3_class);
+  const hitpoints_1_class = float(v.hitpoints_1_class).toFixed(2);
+  const hitpoints_2_class = float(v.hitpoints_2_class).toFixed(2);
+  const hitpoints_3_class = float(v.hitpoints_3_class).toFixed(2);
   const totalClassHP = Math.max(0, hitpoints_1_class) + Math.max(0, hitpoints_2_class) + Math.max(0, hitpoints_3_class);
 
   // If older sheet has no HP per class but has a total max, migrate it to class 1
@@ -869,9 +878,10 @@ const migrateAC = async (current_version, final_version) => {
 // update Weapon macro-text ONLY IF they haven't been edited.
 // Tests against previous macro-text changes back to v1.58
 const weaponMacroUpdate = async (current_version, final_version) => {
+  console.trace('weaponMacroUpdate called');
   const idArray = await getSectionIDsAsync('repeating_weapon');
   const fields = idArray.map((id) => `repeating_weapon_${id}_weapon_macro_text`);
-  const v = await getAttrsAsync(fields);
+  const v = await getAttrsAsync(['default_attack_macro_text', ...fields]);
   const output = {};
   const replacements = {
     weapon_old:
@@ -886,8 +896,11 @@ const weaponMacroUpdate = async (current_version, final_version) => {
       '&{template:attacks} {{color=@{color_option}}} {{name=@{character_name}}} {{subtag=@{weapon_name}}} {{dual=@{weapon_dual}}} {{attack1=[[ 1d20 + @{weapon_backstab_bonus}[BACKSTAB] + @{weapon_tohitbonus}[HIT_BON] + @{weapon_prof_pen}[PROF_PEN] + @{weapon_dual_pen}[DUAL_PEN]+ @{weapon_magicbonus}[MAG_BON] + ?{To Hit Modifier?|0}[MISC_MOD] ]]}} {{damagevsSMchatmenu=@{weapon_damagesmallmedium_chat_menu}}} {{damagevsLchatmenu=@{weapon_damagelarge_chat_menu}}} {{critdamagevsSMchatmenu=@{weapon_critdamagesmallmedium_chat_menu}}} {{critdamagevsLchatmenu=@{weapon_critdamagelarge_chat_menu}}} {{WeaponNotes=@{weapon_notes}}} {{backstab=[[ @{weapon_backstab_mult} ]]}} {{damagetype=@{weapon_attackdmgtype}}} {{rate=@{weapon_rateoffire}}} {{range=@{weapon_range}}} {{length=@{weapon_length}}} {{space=@{weapon_space}}} {{speed=@{weapon_speed}}} {{ammo=[[ @{weapon_ammo} ]]/[[ @{weapon_ammo|max} ]]}} {{crit=@{toggle_critdamage}}} @{weapon_tohitacadj}',
     weapon_old_v6:
       '&{template:attacks} {{color=@{color_option}}} {{name=@{character_name}}} {{subtag=@{weapon_name}}} {{dual=@{weapon_dual}}} {{attack1=[[ 1d20 + @{weapon_backstab_bonus}[BACKSTAB] + @{weapon_tohitbonus}[HIT_BON] + @{weapon_prof_pen}[PROF_PEN] + @{weapon_dual_pen}[DUAL_PEN]+ @{weapon_magicbonus}[MAG_BON] + ?{To Hit Modifier?|0}[MISC_MOD] ]]}} {{damagevsSMchatmenu=@{weapon_damagesmallmedium_chat_menu}}} {{damagevsLchatmenu=@{weapon_damagelarge_chat_menu}}} {{critdamagevsSMchatmenu=@{weapon_critdamagesmallmedium_chat_menu}}} {{critdamagevsLchatmenu=@{weapon_critdamagelarge_chat_menu}}} {{WeaponNotes=@{weapon_notes}}} {{backstab=[[ @{weapon_backstab_mult} ]]}} {{damagetype=@{weapon_attackdmgtype}}} {{rate=@{weapon_rateoffire}}} {{range=@{weapon_range}}} {{length=@{weapon_length}}} {{space=@{weapon_space}}} {{speed=@{weapon_speed}}} {{ammo=[[ @{weapon_ammo} ]]/[[ @{weapon_ammo|max} ]]}} {{crit=[[ @{toggle_critdamage} ]]}} @{weapon_tohitacadj}',
-    weapon_current:
+    // pre-CRP
+    weapon_old_v7:
       '&{template:attacks} {{color=@{color_option}}} {{name=@{character_name}}} {{subtag=@{weapon_name}}} {{dual=@{weapon_dual}}} {{attack1=[[ 1d20 + ( @{weapon_backstab_bonus}[BACKSTAB] ) + ( @{weapon_tohitbonus}[HIT_BON] ) + ( @{weapon_prof_pen}[PROF_PEN] ) + ( @{weapon_dual_pen}[DUAL_PEN] ) + ( @{weapon_magicbonus}[MAG_BON] ) + ( ?{To Hit Modifier?|0}[MISC_MOD] ) ]]}} {{damagevsSMchatmenu=@{weapon_damagesmallmedium_chat_menu}}} {{damagevsLchatmenu=@{weapon_damagelarge_chat_menu}}} {{critdamagevsSMchatmenu=@{weapon_critdamagesmallmedium_chat_menu}}} {{critdamagevsLchatmenu=@{weapon_critdamagelarge_chat_menu}}} {{WeaponNotes=@{weapon_notes}}} {{backstab=[[ @{weapon_backstab_mult} ]]}} {{damagetype=@{weapon_attackdmgtype}}} {{rate=@{weapon_rateoffire}}} {{range=@{weapon_range}}} {{length=@{weapon_length}}} {{space=@{weapon_space}}} {{speed=@{weapon_speed}}} {{ammo=[[ @{weapon_ammo} ]]/[[ @{weapon_ammo|max} ]]}} {{crit=[[ @{toggle_critdamage} ]]}} @{weapon_tohitacadj}',
+    // newest/latest version of the attack macro
+    weapon_current: attackMacroDefault,
   };
   const oldVersions = [
     replacements.weapon_old,
@@ -896,13 +909,20 @@ const weaponMacroUpdate = async (current_version, final_version) => {
     replacements.weapon_old_v4,
     replacements.weapon_old_v5,
     replacements.weapon_old_v6,
+    replacements.weapon_old_v7,
   ];
+  // check and update all existing attacks
   _.each(idArray, (id) => {
     const attrName = `repeating_weapon_${id}_weapon_macro_text`;
     if (oldVersions.includes(v[attrName])) {
       output[attrName] = replacements.weapon_current;
     }
   });
+  // ensures that the on-sheet default also gets updated
+  if (oldVersions.includes(v.default_attack_macro_text)) {
+    output.default_attack_macro_text = replacements.weapon_current;
+  }
+
   output.sheet_version = current_version;
   clog(`VERSION UPDATE: weaponMacroUpdate completed`);
   await setAttrsAsync(output, {silent: true});
@@ -926,11 +946,20 @@ const abilityMacroUpdate = async (current_version, final_version) => {
       '&{template:general} {{color=@{color_option}}} {{name=@{character_name}}} {{subtag=Special Ability: @{ability_name}}} {{roll= [[ @{ability_die} + @{ability_mod}[MOD] ]]}} {{freetext=@{ability_short_description} @{ability_description}}} {{uses=@{ability_current}}} {{uses_max=[[ @{ability_current|max} ]]}} {{effect_type=@{ability_effect_type}}} {{spell_level=@{ability_level}}} {{casting_time=@{ability_ct}}} {{range=@{ability_range}}} {{duration=@{ability_duration}}} {{saving_throw=@{ability_save}}} {{area_of_effect=@{ability_aoe}}} {{save_type=@{ability_save_type}}}',
     ability_old_v5:
       '&{template:general} {{color=@{color_option}}} {{name=@{character_name}}} {{subtag=Special Ability: @{ability_name}}} {{roll= [[ @{ability_die} + @{ability_mod}[MOD] ]]}} {{link=@{ability_link}}} {{freetext=@{ability_short_description} @{ability_description}}} {{uses=@{ability_current}}} {{uses_max=[[@{ability_current|max}]]}} {{effect_type=@{ability_effect_type}}} {{spell_level=@{ability_level}}} {{casting_time=@{ability_ct}}} {{range=@{ability_range}}} {{duration=@{ability_duration}}} {{saving_throw=@{ability_save}}} {{area_of_effect=@{ability_aoe}}} {{save_type=@{ability_save_type}}}',
-    ability_current:
+    ability_old_v6:
       '&{template:general} {{color=@{color_option}}} {{name=@{character_name}}} {{subtag=Special Ability: @{ability_name}}} {{roll= [[ 0 + @{ability_die} + @{ability_mod}[MOD] ]]}} {{link=@{ability_link}}} {{freetext=@{ability_short_description} @{ability_description}}} {{uses=@{ability_current}}} {{uses_max=[[ 0 + @{ability_current|max} ]]}} {{effect_type=@{ability_effect_type}}} {{spell_level=@{ability_level}}} {{casting_time=@{ability_ct}}} {{range=@{ability_range}}} {{duration=@{ability_duration}}} {{saving_throw=@{ability_save}}} {{area_of_effect=@{ability_aoe}}} {{save_type=@{ability_save_type}}}',
+    ability_current:
+      '&{template:general} {{color=@{color_option}}} {{name=@{character_name}}} {{subtag=Special Ability: @{ability_name}}} {{roll=[[ 0 + @{ability_die} + @{ability_mod}[MOD] ]]}} {{link=@{ability_link}}} {{freetext=@{ability_short_description} @{ability_description}}}{{usesTracking=[[0]]}} {{uses=[[0]]}} {{usesMax=[[0]]}} {{usesRaw=@{ability_current}/@{ability_current|max}}} {{effect_type=@{ability_effect_type}}} {{spell_level=@{ability_level}}} {{casting_time=@{ability_ct}}} {{range=@{ability_range}}} {{duration=@{ability_duration}}} {{saving_throw=@{ability_save}}} {{area_of_effect=@{ability_aoe}}} {{save_type=@{ability_save_type}}}',
   };
   // Create a list of all old versions for easier checking
-  const oldVersions = [replacements.ability_old, replacements.ability_old_v2, replacements.ability_old_v3, replacements.ability_old_v4, replacements.ability_old_v5];
+  const oldVersions = [
+    replacements.ability_old,
+    replacements.ability_old_v2,
+    replacements.ability_old_v3,
+    replacements.ability_old_v4,
+    replacements.ability_old_v5,
+    replacements.ability_old_v6,
+  ];
   _.each(idArray, (id) => {
     const attrName = `repeating_ability_${id}_ability_macro_text`;
     const currentText = v[attrName];
@@ -1017,13 +1046,16 @@ const equipmentMacroUpdate = async (current_version, final_version) => {
   const replacements = {
     equipment_old:
       '@{whisper_pc} &{template:general} {{color=@{color_option}}} {{name=@{character_name}}} {{subtag=Item/Equipment: @{equipment_item}}} {{freetext=@{equipment_description}}} {{quantity= @{equipment_quantity}}} {{quantity_max=@{equipment_quantity|max}}} {{uses=@{equipment_current}}} {{uses_max=[[ @{equipment_current|max} ]]}}',
-    equipment_current:
+    equipment_old_v2:
       '@{whisper_pc} &{template:general} {{color=@{color_option}}} {{name=@{character_name}}} {{subtag=Item/Equipment: @{equipment_item}}} {{link=@{equipment_link}}} {{freetext=@{equipment_description}}} {{quantity=@{equipment_quantity}}} {{quantity_max=@{equipment_quantity|max}}} {{uses=@{equipment_current}}} {{uses_max=[[ @{equipment_current|max} ]]}}',
+    equipment_current:
+      '@{whisper_pc} &{template:general} {{color=@{color_option}}} {{name=@{character_name}}} {{subtag=Item/Equipment: @{equipment_item}}} {{link=@{equipment_link}}} {{freetext=@{equipment_description}}} {{usesTracking=[[0]]}} {{uses=[[0]]}} {{usesMax=[[0]]}} {{usesRaw=@{equipment_current}/@{equipment_current|max}}} {{quantityTracking=[[0]]}} {{quantity=[[0]]}} {{quantityMax=[[0]]}} {{quantityRaw=@{equipment_quantity}/@{equipment_quantity|max}}}',
   };
+  const oldVersions = [replacements.equipment_old, replacements.equipment_old_v2];
+  // check and update all existing equipment
   _.each(idArray, (id) => {
     const attrName = `repeating_equipment_${id}_equipment_macro_text`;
-    // Only update if the current text matches the old default exactly
-    if (v[attrName] === replacements.equipment_old) {
+    if (oldVersions.includes(v[attrName])) {
       output[attrName] = replacements.equipment_current;
     }
   });
@@ -1323,10 +1355,10 @@ const setEquipmentUpdate = async (current_version, final_version) => {
     // Setting carried_select to carried value to preserve existing state
     output[`${prefix}equipment_carried_select`] = int(v[`${prefix}equipment_carried`]);
     output[`${prefix}equipment_carried`] = int(v[`${prefix}equipment_carried`]);
-    output[`${prefix}equipment_quantity`] = int(v[`${prefix}equipment_quantity`]);
-    output[`${prefix}equipment_quantity_max`] = int(v[`${prefix}equipment_quantity_max`]);
-    output[`${prefix}equipment_weight`] = int(v[`${prefix}equipment_weight`]);
-    output[`${prefix}equipment_cost`] = int(v[`${prefix}equipment_cost`]);
+    output[`${prefix}equipment_quantity`] = float(v[`${prefix}equipment_quantity`]);
+    output[`${prefix}equipment_quantity_max`] = float(v[`${prefix}equipment_quantity_max`]);
+    output[`${prefix}equipment_weight`] = float(v[`${prefix}equipment_weight`]);
+    output[`${prefix}equipment_cost`] = float(v[`${prefix}equipment_cost`]);
     output[`${prefix}equipment_armor_type`] = int(v[`${prefix}equipment_armor_type`]);
     output[`${prefix}equipment_armor_worn`] = int(v[`${prefix}equipment_armor_worn`]);
     output[`${prefix}equipment_armor_ac`] = int(v[`${prefix}equipment_armor_ac`]);
@@ -1430,6 +1462,8 @@ const setWeaponsUpdate = async (current_version, final_version) => {
     // Strings/Misc
     output[`${prefix}weapon_dual`] = v[`${prefix}weapon_dual`];
     output[`${prefix}weapon_whisper_to_hit`] = v[`${prefix}weapon_whisper_to_hit`];
+    // copy outside repeating_weapon for future access
+    output.weapon_whisper_to_hit = v[`${prefix}weapon_whisper_to_hit`];
     output[`${prefix}weapon_length`] = v[`${prefix}weapon_length`];
     output[`${prefix}weapon_space`] = v[`${prefix}weapon_space`];
     output[`${prefix}weapon_speed`] = v[`${prefix}weapon_speed`];
@@ -1698,13 +1732,14 @@ const updateSyncArmorFlag = async (current_version, final_version) => {
   versionator(current_version, final_version);
 };
 
-// One-time update: trigger recalc for '/w gm to-Hit' default values
+// One-time update: trigger recalc for '/ss to-Hit' default values
 const recalcToHitWhisper = async (current_version, final_version) => {
   const idArray = await getSectionIDsAsync('repeating_weapon');
   const fields = idArray.flatMap((id) => [`repeating_weapon_${id}_weapon_whisper_to_hit`, `repeating_weapon_${id}_weapon_whisper_to_hit_select`]);
   const v = await getAttrsAsync(['toggle_to_hit_table', ...fields]);
   const updates = await Promise.all(idArray.map((id) => getToHitRowUpdate(v, id)));
   const output = Object.assign({}, ...updates);
+  output.weapon_whisper_to_hit = v.weapon_whisper_to_hit;
   output.sheet_version = current_version;
   clog(`VERSION UPDATE: recalcToHitWhisper completed`);
   await setAttrsAsync(output, {silent: true});
@@ -1891,6 +1926,15 @@ versionator = async (current_version, final_version) => {
   if (current_version < 1.7) {
     return await recalcToHitWhisper(1.7, final_version);
   }
+  if (current_version < 1.71) {
+    return await weaponMacroUpdate(1.71, final_version);
+  }
+  if (current_version < 1.72) {
+    return await equipmentMacroUpdate(1.72, final_version);
+  }
+  if (current_version < 1.73) {
+    return await abilityMacroUpdate(1.73, final_version);
+  }
   // All updates completed
   const finalCheck = await getAttrsAsync(['sheet_version', 'old_character']);
   const actualAttrVersion = parseFloat(finalCheck.sheet_version) || 0;
@@ -1908,9 +1952,9 @@ versionator = async (current_version, final_version) => {
 };
 
 on('sheet:opened', async () => {
-  const final_version = 1.7; // must be >= last update versionator()
+  const final_version = 1.742; // must be >= last update versionator()
   const v = await getAttrsAsync(['sheet_version', 'old_character']);
-  let current_version = parseFloat(v.sheet_version) || 0;
+  let current_version = float(v.sheet_version);
   // New Sheet?
   const isNewSheet = int(v.old_character) === 0 && current_version === 0;
   if (isNewSheet) {
@@ -1946,21 +1990,9 @@ on(
   },
 );
 
-on('change:abilities_info_show change:toggle_exceptional change:strength', (eventInfo) => {
+on('change:abilities_info_show change:toggle_exceptional change:strength', async (eventInfo) => {
   const output = {};
   output.exceptional_strength_flag = 1;
-  setAttrs(output, {silent: true});
-});
-
-// PC or NPC sheet role
-on('change:is_npc', async (eventInfo) => {
-  const v = await getAttrsAsync(['is_npc', 'toggle_npc']);
-  // clog(`Δ detected: ${eventInfo.sourceAttribute}`);
-  const output = {};
-  const isNPC = int(v.is_npc);
-  let toggleNPC = int(v.toggle_npc);
-  toggleNPC = isNPC === 0 ? 0 : 1;
-  output.toggle_npc = toggleNPC;
   await setAttrsAsync(output, {silent: true});
 });
 
@@ -2091,6 +2123,7 @@ const setCurrentEncumbranceFlag = async (override) => {
     'current_encumbrance',
   ]);
   const output = {};
+  const recalc = 0;
   const autocalc_movement_flag = int(v.autocalc_movement_flag);
   const normal_load_adjusted = int(v.normal_load_adjusted);
   const heavy_load = int(v.heavy_load);
@@ -2161,7 +2194,9 @@ const setCurrentEncumbranceFlag = async (override) => {
     }
   }
   await setAttrsAsync(output, {silent: true});
+  // await setAttrsAsync(output);
   await setCurrentMovement();
+  await calcAC(recalc);
   // clog('setCurrentEncumbranceFlag - Current Encumbrance flag has been re-calculated');
 };
 
@@ -2228,6 +2263,7 @@ on('sheet:opened change:movement change:current_encumbrance change:current_encum
 
 on('change:current_encumbrance', async (eventInfo) => {
   // clog(`Δ detected: ${eventInfo.sourceAttribute}`);
+  const recalc = 0;
   if (eventInfo.sourceType === 'player') {
     // clog(`Encumbrance Set Manually: executing setCurrentEncumbranceFlag`);
     const override = 1;
@@ -2235,6 +2271,7 @@ on('change:current_encumbrance', async (eventInfo) => {
   } else {
     // clog(`Encumbrance Set by sheetworker`);
   }
+  await calcAC(recalc);
 });
 
 // Bulk Calcs
@@ -2866,20 +2903,20 @@ on('remove:repeating_equipment', async (eventInfo) => {
   if (isMatch) await syncArmorToEquipment(id, null, row_removed);
 });
 
-on('clicked:addturnundead', (eventInfo) => {
+on('clicked:addturnundead', async (eventInfo) => {
   const output = {};
   const newID = generateUniqueRowID();
   output[`repeating_ability_${newID}_ability_name`] = 'Turn Undead by Type';
   output[`repeating_ability_${newID}_ability_short_description`] = '[Turn Undead by Type](~selected|turn_undead_roll)';
-  setAttrs(output, {silent: true});
+  await setAttrsAsync(output, {silent: true});
 });
 
-on('clicked:addturnundead2', (eventInfo) => {
+on('clicked:addturnundead2', async (eventInfo) => {
   const output = {};
   const newID = generateUniqueRowID();
   output[`repeating_ability_${newID}_ability_name`] = 'Turn Undead by HD';
   output[`repeating_ability_${newID}_ability_short_description`] = '[Turn Undead by HD](~selected|turn_undead2_roll)';
-  setAttrs(output, {silent: true});
+  await setAttrsAsync(output, {silent: true});
 });
 
 // Spell Tabs and Memorized toggle
@@ -3116,11 +3153,8 @@ const getToHitRowUpdate = async (v, id, isLocal) => {
   let thishitTableSelect = int(v[attrSelect]);
   let thishitTableMacro = '';
   const noMacro = '&nbsp;';
-  // IMPORTANT these strings MUST include a hard return to force a new line
-  const matrixMacro = `
-/w gm &{template:attacks-table} {{color=@{color_option}}} {{ToHitAC-10=[[ @{thac-10} ]]}} {{ToHitAC-9=[[ @{thac-9} ]]}} {{ToHitAC-8=[[ @{thac-8} ]]}} {{ToHitAC-7=[[ @{thac-7} ]]}} {{ToHitAC-6=[[ @{thac-6} ]]}} {{ToHitAC-5=[[ @{thac-5} ]]}} {{ToHitAC-4=[[ @{thac-4} ]]}} {{ToHitAC-3=[[ @{thac-3} ]]}} {{ToHitAC-2=[[ @{thac-2} ]]}} {{ToHitAC-1=[[ @{thac-1} ]]}} {{ToHitAC0=[[ @{thac0} ]]}} {{ToHitAC1=[[ @{thac1} ]]}} {{ToHitAC2=[[ @{thac2} ]]}} {{ToHitAC3=[[ @{thac3} ]]}} {{ToHitAC4=[[ @{thac4} ]]}} {{ToHitAC5=[[ @{thac5} ]]}} {{ToHitAC6=[[ @{thac6} ]]}} {{ToHitAC7=[[ @{thac7} ]]}} {{ToHitAC8=[[ @{thac8} ]]}} {{ToHitAC9=[[ @{thac9} ]]}} {{ToHitAC10=[[ @{thac10} ]] }}`;
-  const thac0Macro = `
-/w gm &{template:attacks-table} {{color=@{color_option}}} {{ToHitAC-10=[[ @{thac0-10} ]]}} {{ToHitAC-9=[[ @{thac0-9} ]]}} {{ToHitAC-8=[[ @{thac0-8} ]]}} {{ToHitAC-7=[[ @{thac0-7} ]]}} {{ToHitAC-6=[[ @{thac0-6} ]]}} {{ToHitAC-5=[[ @{thac0-5} ]]}} {{ToHitAC-4=[[ @{thac0-4} ]]}} {{ToHitAC-3=[[ @{thac0-3} ]]}} {{ToHitAC-2=[[ @{thac0-2} ]]}} {{ToHitAC-1=[[ @{thac0-1} ]]}} {{ToHitAC0=[[ @{thac00} ]]}} {{ToHitAC1=[[ @{thac01} ]]}} {{ToHitAC2=[[ @{thac02} ]]}} {{ToHitAC3=[[ @{thac03} ]]}} {{ToHitAC4=[[ @{thac04} ]]}} {{ToHitAC5=[[ @{thac05} ]]}} {{ToHitAC6=[[ @{thac06} ]]}} {{ToHitAC7=[[ @{thac07} ]]}} {{ToHitAC8=[[ @{thac08} ]]}} {{ToHitAC9=[[ @{thac09} ]]}} {{ToHitAC10=[[ @{thac010} ]] }}`;
+  const matrixMacro = `/ss &{template:attacks-table} {{color=@{color_option}}} {{ToHitAC-10=[[ @{thac-10} ]]}} {{ToHitAC-9=[[ @{thac-9} ]]}} {{ToHitAC-8=[[ @{thac-8} ]]}} {{ToHitAC-7=[[ @{thac-7} ]]}} {{ToHitAC-6=[[ @{thac-6} ]]}} {{ToHitAC-5=[[ @{thac-5} ]]}} {{ToHitAC-4=[[ @{thac-4} ]]}} {{ToHitAC-3=[[ @{thac-3} ]]}} {{ToHitAC-2=[[ @{thac-2} ]]}} {{ToHitAC-1=[[ @{thac-1} ]]}} {{ToHitAC0=[[ @{thac0} ]]}} {{ToHitAC1=[[ @{thac1} ]]}} {{ToHitAC2=[[ @{thac2} ]]}} {{ToHitAC3=[[ @{thac3} ]]}} {{ToHitAC4=[[ @{thac4} ]]}} {{ToHitAC5=[[ @{thac5} ]]}} {{ToHitAC6=[[ @{thac6} ]]}} {{ToHitAC7=[[ @{thac7} ]]}} {{ToHitAC8=[[ @{thac8} ]]}} {{ToHitAC9=[[ @{thac9} ]]}} {{ToHitAC10=[[ @{thac10} ]] }}`;
+  const thac0Macro = `/ss &{template:attacks-table} {{color=@{color_option}}} {{ToHitAC-10=[[ @{thac0-10} ]]}} {{ToHitAC-9=[[ @{thac0-9} ]]}} {{ToHitAC-8=[[ @{thac0-8} ]]}} {{ToHitAC-7=[[ @{thac0-7} ]]}} {{ToHitAC-6=[[ @{thac0-6} ]]}} {{ToHitAC-5=[[ @{thac0-5} ]]}} {{ToHitAC-4=[[ @{thac0-4} ]]}} {{ToHitAC-3=[[ @{thac0-3} ]]}} {{ToHitAC-2=[[ @{thac0-2} ]]}} {{ToHitAC-1=[[ @{thac0-1} ]]}} {{ToHitAC0=[[ @{thac00} ]]}} {{ToHitAC1=[[ @{thac01} ]]}} {{ToHitAC2=[[ @{thac02} ]]}} {{ToHitAC3=[[ @{thac03} ]]}} {{ToHitAC4=[[ @{thac04} ]]}} {{ToHitAC5=[[ @{thac05} ]]}} {{ToHitAC6=[[ @{thac06} ]]}} {{ToHitAC7=[[ @{thac07} ]]}} {{ToHitAC8=[[ @{thac08} ]]}} {{ToHitAC9=[[ @{thac09} ]]}} {{ToHitAC10=[[ @{thac010} ]] }}`;
   if (isLocal) {
     // clog(`getToHitRowUpdate: USE LOCAL CHANGE`);
     if (thishitTableSelect === 2) {
@@ -3414,12 +3448,12 @@ const calcHP = async () => {
   const output = {};
   const isMonster = int(v.toggle_npc);
   let syncHpFlag = int(v.sync_hp_flag);
-  // if monster do not sync, otherwise follow user setting
+  // if monster do not sync, otherwise follow user settings
   syncHpFlag = isMonster ? 0 : syncHpFlag;
   const hitPointsMax = int(v.hitpoints_max);
-  const hitpoints_1_class = Math.max(0, int(v.hitpoints_1_class));
-  const hitpoints_2_class = Math.max(0, int(v.hitpoints_2_class));
-  const hitpoints_3_class = Math.max(0, int(v.hitpoints_3_class));
+  const hitpoints_1_class = Math.max(0, float(v.hitpoints_1_class).toFixed(2));
+  const hitpoints_2_class = Math.max(0, float(v.hitpoints_2_class).toFixed(2));
+  const hitpoints_3_class = Math.max(0, float(v.hitpoints_3_class).toFixed(2));
   const class1 = hitpoints_1_class !== 0 ? 1 : 0;
   const class2 = hitpoints_2_class !== 0 ? 1 : 0;
   const class3 = hitpoints_3_class !== 0 ? 1 : 0;
@@ -3471,8 +3505,8 @@ const calcAC = async (recalc) => {
   const armorClass = int(v.armorclass);
   const isMonster = int(v.toggle_npc);
   let syncAcFlag = int(v.sync_ac_flag);
-  // if monster do not sync, otherwise follow user setting
-  syncAcFlag = isMonster ? 0 : 1;
+  // if monster do not sync, otherwise follow user settings
+  syncAcFlag = isMonster ? 0 : syncAcFlag;
   const armorRatingFlag = int(v.armor_rating_flag);
   const armorShield_mod = int(v.armorshield_mod) * -1;
   const armorOther_mod = int(v.armorother_mod) * -1;
@@ -3673,6 +3707,7 @@ on(
     // const thisEvent = eventInfo.sourceAttribute === undefined ? 'sheet opened' : eventInfo.sourceAttribute;
     const triggerEvent = eventInfo.triggerName;
     const recalc = triggerEvent === 'clicked:calcac' ? 1 : 0;
+    // clog(`triggerEvent: ${triggerEvent} recalc:${recalc}`);
     await calcAC(recalc);
   },
 );
@@ -3774,6 +3809,7 @@ const repeatingWeaponNumber = [
   'weapon_quantity',
   'weapon_ammo',
   'weapon_ammo_max',
+  'weapon_tracking',
   'weapon_weight',
   'weapon_cost',
   'weapon_range_short',
@@ -3824,6 +3860,7 @@ const repeatingEquipmentNumber = [
   'equipment_carried',
   'equipment_quantity',
   'equipment_quantity_max',
+  'equipment_tracking',
   'equipment_weight',
   'equipment_cost',
   'equipment_armor_type',
@@ -3855,9 +3892,9 @@ const repeatingNWPString = ['nwp_attribute', 'nwp_attribute_value', 'nwp_macro_t
 const repeatingNWPAll = [...repeatingNWPNumber, ...repeatingNWPString];
 
 const setAttackMacro = async (id) => {
-  const v = await getAttrsAsync(['default_attack_macro']);
+  const v = await getAttrsAsync(['default_attack_macro_text']);
   const output = {};
-  const defaultAttackMacro = v.default_attack_macro || attackMacroDefault;
+  const defaultAttackMacro = v.default_attack_macro_text || attackMacroDefault;
   // clog(`set repeating_weapon_${id}_weapon_macro_text macro-text`);
   output[`repeating_weapon_${id}_weapon_macro_text`] = defaultAttackMacro;
   await setAttrsAsync(output, {silent: true});
@@ -3997,15 +4034,15 @@ on('sheet:opened', async (eventInfo) => {
   await setAttrsAsync(output, {silent: true});
 });
 
-on('change:default_attack_macro', async (eventInfo) => {
+on('change:default_attack_macro_text', async (eventInfo) => {
   // clog(`Δ detected: ${eventInfo.sourceAttribute}`);
-  const v = await getAttrsAsync(['default_attack_macro']);
-  const currentMacroText = v.default_attack_macro;
+  const v = await getAttrsAsync(['default_attack_macro_text']);
+  const currentMacroText = v.default_attack_macro_text;
   if (currentMacroText !== '') return;
 
   // macro has been reset. set default
   const output = {};
-  output.default_attack_macro = attackMacroDefault;
+  output.default_attack_macro_text = attackMacroDefault;
   // clog(`Macro has been Reset`);
   await setAttrsAsync(output, {silent: true});
 });
@@ -4013,13 +4050,13 @@ on('change:default_attack_macro', async (eventInfo) => {
 on('change:repeating_weapon:weapon_macro_text', async (eventInfo) => {
   // clog(`Δ detected: ${eventInfo.sourceAttribute}`);
   const id = eventInfo.sourceAttribute.split('_')[2];
-  const v = await getAttrsAsync([`repeating_weapon_${id}_weapon_macro_text`, 'default_attack_macro']);
+  const v = await getAttrsAsync([`repeating_weapon_${id}_weapon_macro_text`, 'default_attack_macro_text']);
   const currentMacroText = v[`repeating_weapon_${id}_weapon_macro_text`];
   if (currentMacroText !== '') return;
 
   // macro has been reset. set default
   const output = {};
-  const defaultAttackMacro = v.default_attack_macro || attackMacroDefault;
+  const defaultAttackMacro = v.default_attack_macro_text || attackMacroDefault;
   output[`repeating_weapon_${id}_weapon_macro_text`] = defaultAttackMacro;
   // clog(`Macro has been Reset`);
   await setAttrsAsync(output, {silent: true});
@@ -4029,8 +4066,8 @@ on('change:repeating_weapon:weapon_macro_text', async (eventInfo) => {
 on('clicked:updateweaponsmacros', async (eventInfo) => {
   // clog(`Δ detected: ${eventInfo.sourceAttribute}`);
   const output = {};
-  const v = await getAttrsAsync(['default_attack_macro']);
-  const defaultAttackMacro = v.default_attack_macro || attackMacroDefault;
+  const v = await getAttrsAsync(['default_attack_macro_text']);
+  const defaultAttackMacro = v.default_attack_macro_text || attackMacroDefault;
   const idArrayWeapons = await getSectionIDsAsync('weapon');
   _.each(idArrayWeapons, (id) => {
     output[`repeating_weapon_${id}_weapon_macro_text`] = defaultAttackMacro;
@@ -4261,7 +4298,7 @@ const hearnoiseCalc = async (migrate) => {
 const climbwallsCalc = async (migrate) => {
   const v = await getAttrsAsync(['climbwalls', 'climbwalls_base', 'climbwalls_racial_mod', 'climbwalls_ability_mod', 'climbwalls_magic']);
   const output = {};
-  let baseClimbwalls = int(v.climbwalls_base);
+  let baseClimbwalls = float(v.climbwalls_base);
   baseClimbwalls = baseClimbwalls >= 99.1 ? baseClimbwalls.toFixed(1) : Math.floor(baseClimbwalls);
   const racialClimbwalls = int(v.climbwalls_racial_mod);
   const abilityClimbwalls = int(v.climbwalls_ability_mod);
@@ -4448,11 +4485,22 @@ on(
       const levels = [v.level, v.level_2, v.level_3];
       // clog(`classNames: ${classNames} levels: ${levels}`);
       const index = classLinked - 1; // match index position
-      const currentClassName = (classNames[index] || '').trim();
+      const currentClassName = (classNames[index] || '').trim().toLowerCase();
       const currentLevel = +levels[index] || 0;
       const classSelected = await matchClassName(currentClassName);
       levelSelected = currentLevel;
-      output.thief_level = classSelected === 4 ? levelSelected : 0; // 4 = thief matchClassName()
+      // 4 = thief
+      if (classSelected === 4) {
+        if (currentClassName === 'assassin') {
+          // thief skills @ 2 lvl below their assassin lvl
+          levelSelected = Math.max(levelSelected - 2, 0);
+          output.thief_level = levelSelected;
+        } else {
+          output.thief_level = levelSelected;
+        }
+      } else {
+        output.thief_level = 0;
+      }
     }
 
     // Clamp level between 0 and 17 for the table lookup
@@ -4463,7 +4511,8 @@ on(
     skillKeys.forEach((key, i) => {
       output[key] = statValues[i];
     });
-    await setAttrsAsync(output, {silent: true});
+    // await setAttrsAsync(output, {silent: true});
+    await setAttrsAsync(output);
   },
 );
 
@@ -5093,7 +5142,7 @@ const calcHitTable = async (eventInfo) => {
   if (classSelected === 2 || classSelected === 6) {
     if (!fighter5Selected) {
       // regular progression
-      console.log(`Change detected: fighter5Selected:${fighter5Selected} Regular progression`);
+      // console.log(`Change detected: fighter5Selected:${fighter5Selected} Regular progression`);
       if (levelSelected === 0) {
         output[`thac-10`] = 26;
         output[`thac-9`] = 25;
@@ -5327,7 +5376,7 @@ const calcHitTable = async (eventInfo) => {
       }
     } else {
       // 5% progression
-      console.log(`Change detected: fighter5Selected:${fighter5Selected} 5% progression`);
+      // console.log(`Change detected: fighter5Selected:${fighter5Selected} 5% progression`);
       if (levelSelected === 0) {
         output[`thac-10`] = 26;
         output[`thac-9`] = 25;
@@ -6851,6 +6900,7 @@ class ThiefSkillsDexAdjustmentTable {
   constructor() {
     // pickPockets, openLocks, findRemoveTraps, moveSilently, hideInShadows
     this.dexterity_dict = {
+      8: new ThiefSkillsDexEntry(-15, -10, -10, -20, -10),
       9: new ThiefSkillsDexEntry(-15, -10, -10, -20, -10),
       10: new ThiefSkillsDexEntry(-10, -5, -10, -15, -5),
       11: new ThiefSkillsDexEntry(-5, 0, -5, -10, 0),
@@ -6871,7 +6921,7 @@ class ThiefSkillsDexAdjustmentTable {
     };
   }
   getEntry(str_value) {
-    return this.dexterity_dict[getValidVariable(str_value, 'dexterity', 9, 25)];
+    return this.dexterity_dict[getValidVariable(str_value, 'dexterity', 8, 25)];
   }
 }
 
@@ -6943,7 +6993,7 @@ const classView = async () => {
   if (/thief|assassin|rogue|thief-acrobat|acrobat/gi.test(classes)) {
     output.toggle_thief_skills = 0;
   }
-  await setAttrs(output, {silent: true});
+  await setAttrsAsync(output, {silent: true});
 };
 
 // Globals for Ability Calcs
@@ -7101,7 +7151,7 @@ const charismaCalcs = async () => {
   output.loyaltybonus = (AT_CHA.getEntry(stat_cha).getLoyaltyBonus() <= 0 ? '' : '+') + AT_CHA.getEntry(stat_cha).getLoyaltyBonus();
   output.reactionbonus = (AT_CHA.getEntry(stat_cha).getReactionBonus() <= 0 ? '' : '+') + AT_CHA.getEntry(stat_cha).getReactionBonus();
   output.comeliness_cha_adj = (AT_CHA.getEntry(stat_cha).getComeliness() <= 0 ? '' : '+') + AT_CHA.getEntry(stat_cha).getComeliness();
-  await setAttrs(output, {silent: true});
+  await setAttrsAsync(output, {silent: true});
 };
 
 const thiefSkillsDexCalcs = async (autofill_thief_dex) => {
@@ -7578,4 +7628,338 @@ on('clicked:equipment-sort-undo', async (eventInfo) => {
     await setAttrsAsync({equipment_sheet_busy: 0});
     // clog(`Undo process finished. Sheet unlocked.`);
   }
+});
+
+// CRP
+// non-repeating buttons
+const buttonSet = [];
+
+// enables drag/drop of action buttons by syncing with a normal button
+on('sheet:opened change:character_name', async (eventInfo) => {
+  // console.log(`Syncing Action buttons for macrobar.`);
+  const idArrayWeapons = await getSectionIDsAsync('repeating_weapon');
+  const idArrayEquipment = await getSectionIDsAsync('repeating_equipment');
+  const idArrayAbility = await getSectionIDsAsync('repeating_ability');
+  let output = {};
+  const v = await getAttrsAsync(['character_name']);
+  // process non-repeating buttons
+  output = buttonSet.reduce((all, one) => {
+    return {...all, [one]: `%{${v.character_name}|${one}-button}`};
+  }, {});
+  // process each repeating sections buttons
+  idArrayWeapons.forEach((id) => {
+    // repeating buttons
+    const repeatingButtonSet = ['weapon_attack_roll', 'weapon_attack_npc_roll'];
+    const attribute_values = repeatingButtonSet.reduce((all, one) => {
+      // added .replaceAll step for action buttons
+      return {...all, [`repeating_weapon_${id}_${one}`]: `%{${v.character_name}|repeating_weapon_${id}_${one.replaceAll('_', '-')}-button}`};
+    }, {});
+    output = {...output, ...attribute_values};
+  });
+  idArrayEquipment.forEach((id) => {
+    // repeating buttons
+    const repeatingButtonSet = ['equipment_roll'];
+    const attribute_values = repeatingButtonSet.reduce((all, one) => {
+      // added .replaceAll step for action buttons
+      return {...all, [`repeating_equipment_${id}_${one}`]: `%{${v.character_name}|repeating_equipment_${id}_${one.replaceAll('_', '-')}-button}`};
+    }, {});
+    output = {...output, ...attribute_values};
+  });
+  idArrayAbility.forEach((id) => {
+    // repeating buttons
+    const repeatingButtonSet = ['ability_roll', 'ability_npc_roll'];
+    const attribute_values = repeatingButtonSet.reduce((all, one) => {
+      // added .replaceAll step for action buttons
+      return {...all, [`repeating_ability_${id}_${one}`]: `%{${v.character_name}|repeating_ability_${id}_${one.replaceAll('_', '-')}-button}`};
+    }, {});
+    output = {...output, ...attribute_values};
+  });
+  await setAttrsAsync(output, {silent: true});
+});
+
+on(
+  'clicked:repeating_weapon:weapon-attack-roll-button clicked:repeating_weapon:weapon-attack-npc-roll-button clicked:repeating_equipment:equipment-roll-button clicked:repeating_ability:ability-roll-button clicked:repeating_ability:ability-npc-roll-button',
+  async (eventInfo) => {
+    const id = eventInfo.sourceAttribute.split('_')[2].toLowerCase();
+    // console.log(`${eventInfo.triggerName} id:${id}`);
+    const fields = [
+      'toggle_to_hit_table',
+      'best_ac_hit_method',
+      'hide_best_ac_hit',
+      'thac0',
+      'thac00',
+      'thac1',
+      `repeating_weapon_${id}_weapon_whisper_to_hit`,
+      `repeating_weapon_${id}_weapon_tracking`,
+      `repeating_weapon_${id}_weapon_attack_type`, // 1 || 3 is ranged
+      `repeating_weapon_${id}_weapon_ammo`,
+      `repeating_weapon_${id}_weapon_ammo_max`,
+      `repeating_equipment_${id}_equipment_tracking`,
+      `repeating_equipment_${id}_equipment_current`,
+      `repeating_equipment_${id}_equipment_current_max`,
+      `repeating_equipment_${id}_equipment_quantity`,
+      `repeating_equipment_${id}_equipment_quantity_max`,
+      `repeating_ability_${id}_ability_tracking`,
+      `repeating_ability_${id}_ability_current`,
+      `repeating_ability_${id}_ability_current_max`,
+    ];
+    const v = await getAttrsAsync(fields);
+    const output = {};
+    // repeating CRP rolls
+    const repeatingRolls = {
+      [`repeating_weapon_${id}_weapon-attack-roll-button`]: `@{whisper_pc} @{repeating_weapon_${id}_weapon_macro_text}`,
+      [`repeating_weapon_${id}_weapon-attack-npc-roll-button`]: `@{whisper_npc} @{repeating_weapon_${id}_weapon_macro_text} @{repeating_weapon_${id}_weapon_damage_chat_menu_npc}`,
+      [`repeating_equipment_${id}_equipment-roll-button`]: `@{repeating_equipment_${id}_equipment_macro_text}`,
+      [`repeating_ability_${id}_ability-roll-button`]: `@{whisper_pc} @{repeating_ability_${id}_ability_macro_text}`,
+      [`repeating_ability_${id}_ability-npc-roll-button`]: `@{whisper_npc} @{repeating_ability_${id}_ability_macro_text}`,
+    };
+    const toHitTableDefault =
+      '/ss gm &{template:attacks-table} {{color=@{color_option}}} {{ToHitAC-10=[[ @{thac-10} ]]}} {{ToHitAC-9=[[ @{thac-9} ]]}} {{ToHitAC-8=[[ @{thac-8} ]]}} {{ToHitAC-7=[[ @{thac-7} ]]}} {{ToHitAC-6=[[ @{thac-6} ]]}} {{ToHitAC-5=[[ @{thac-5} ]]}} {{ToHitAC-4=[[ @{thac-4} ]]}} {{ToHitAC-3=[[ @{thac-3} ]]}} {{ToHitAC-2=[[ @{thac-2} ]]}} {{ToHitAC-1=[[ @{thac-1} ]]}} {{ToHitAC0=[[ @{thac0} ]]}} {{ToHitAC1=[[ @{thac1} ]]}} {{ToHitAC2=[[ @{thac2} ]]}} {{ToHitAC3=[[ @{thac3} ]]}} {{ToHitAC4=[[ @{thac4} ]]}} {{ToHitAC5=[[ @{thac5} ]]}} {{ToHitAC6=[[ @{thac6} ]]}} {{ToHitAC7=[[ @{thac7} ]]}} {{ToHitAC8=[[ @{thac8} ]]}} {{ToHitAC9=[[ @{thac9} ]]}} {{ToHitAC10=[[ @{thac10} ]] }}';
+    // Which button was pressed?
+    const trigger = eventInfo.triggerName.replace('clicked:', '');
+    const roll_string = repeatingRolls[trigger];
+    if (!roll_string) {
+      console.error(`Roll string undefined for trigger: ${trigger}`);
+      return;
+    }
+
+    if (trigger.includes('weapon-attack-roll-button') || trigger.includes('weapon-attack-npc-roll-button')) {
+      const useTHAC0 = int(v.toggle_to_hit_table);
+      // check and adjust for non-Fighters (magic-user, illusionist, thief, assassin)
+      // range20 creeps above AC:0, so you need to shift to THAC1 to match to-hit tables
+      const THAC1is20 = int(v.thac1) === 20 ? 1 : 0;
+      const THAC0 = useTHAC0 ? int(v.thac00) : int(v.thac0) + THAC1is20;
+      const toHitTable = v[`repeating_weapon_${id}_weapon_whisper_to_hit`] || toHitTableDefault;
+      const hideBestAC = int(v.hide_best_ac_hit);
+      const weaponTracking = int(v[`repeating_weapon_${id}_weapon_tracking`]);
+      const attackType = int(v[`repeating_weapon_${id}_weapon_attack_type`]);
+      const isRanged = attackType === 1 || attackType === 3;
+      const ammoValid = await numbersOnly(v[`repeating_weapon_${id}_weapon_ammo`]);
+      const ammoMaxValid = await numbersOnly(v[`repeating_weapon_${id}_weapon_ammo_max`]);
+      const ammo = ammoValid ? int(v[`repeating_weapon_${id}_weapon_ammo`]) : v[`repeating_weapon_${id}_weapon_ammo`];
+      const ammoMax = ammoMaxValid ? int(v[`repeating_weapon_${id}_weapon_ammo_max`]) : v[`repeating_weapon_${id}_weapon_ammo_max`];
+      const currentAmmo = isRanged && weaponTracking === 1 && ammoValid && ammo >= 0 ? ammo - 1 : ammo; // allow negative for roll template
+      // console.log(`ammoValid:${ammoValid} ammoMaxValid:${ammoMaxValid} weaponTracking:${weaponTracking} isRanged:${isRanged} currentAmmo:${currentAmmo}`);
+      // Native async startRoll
+      const roll = await startRoll(roll_string);
+      // console.log(roll);
+      const d20 = int(roll.results.attack1.dice[0]);
+      const totalRoll = int(roll.results.attack1.result);
+      const bestAcHitMethod = int(v.best_ac_hit_method) || 0;
+      let bestAC = 0;
+
+      // Option 0: RAW (total adjusted roll)
+      if (bestAcHitMethod === 0) {
+        if (totalRoll < 20) {
+          bestAC = THAC0 - totalRoll;
+        } else if (totalRoll <= 25) {
+          bestAC = THAC0 - 25;
+        } else {
+          bestAC = THAC0 - totalRoll - 5;
+        }
+      }
+      // Option 1: Nat20 Always Hits (Any AC)
+      else if (bestAcHitMethod === 1) {
+        if (d20 === 20) {
+          bestAC = -99; // Auto-hit bypass
+        } else if (totalRoll < 20) {
+          bestAC = THAC0 - totalRoll;
+        } else if (totalRoll <= 25) {
+          bestAC = THAC0 - 25;
+        } else {
+          bestAC = THAC0 - totalRoll - 5;
+        }
+      }
+      // Option 2: DMG p82 Official Clarification
+      else if (bestAcHitMethod === 2) {
+        if (d20 === 20) {
+          if (totalRoll < 20) {
+            bestAC = THAC0 - 25; // Penalties frozen on plateau
+          } else {
+            bestAC = THAC0 - totalRoll - 5; // unfreezes bonuses for target numbers 21+
+          }
+        } else {
+          if (totalRoll < 20) {
+            bestAC = THAC0 - totalRoll;
+          } else {
+            bestAC = THAC0 - 25; // totalRoll >= 20 reaches but cannot extend past plateau without a Nat 20
+          }
+        }
+      } else {
+        // bestAcHitMethod value not recognized use RAW
+        if (totalRoll < 20) {
+          bestAC = THAC0 - totalRoll;
+        } else if (totalRoll <= 25) {
+          bestAC = THAC0 - 25;
+        } else {
+          bestAC = THAC0 - totalRoll - 5;
+        }
+      }
+      finishRoll(roll.rollId, {
+        //'name of key': 'computed value'
+        // hides "hits AC" in roll based on sheet settings
+        bestAChit: hideBestAC ? 99 : bestAC >= 10 ? '≥10' : bestAC,
+        ammoTracking: isRanged ? weaponTracking : 99,
+        ammo: currentAmmo,
+        ammoMax: ammoMax,
+      });
+      // hidden attr for macros and/or API access
+      output.best_ac_hit = bestAC;
+      // Ammo tracking
+      output[`repeating_weapon_${id}_weapon_ammo`] = ammoValid ? Math.max(0, currentAmmo) : currentAmmo; // prevents setting a negative value
+      output[`repeating_weapon_${id}_weapon_ammo_max`] = ammoMax;
+      await setAttrsAsync(output, {silent: true});
+
+      // Post to-Hit table
+      const roll2 = await startRoll(toHitTable);
+      // console.log(roll2);
+      finishRoll(roll2.rollId);
+    } else if (trigger.includes('equipment-roll-button')) {
+      const equipmentTracking = int(v[`repeating_equipment_${id}_equipment_tracking`]); // 0:none, 1:uses, 2:quantity
+      const usesValid = await numbersOnly(v[`repeating_equipment_${id}_equipment_current`]);
+      const usesMaxValid = await numbersOnly(v[`repeating_equipment_${id}_equipment_current_max`]);
+      const quantityValid = await numbersOnly(v[`repeating_equipment_${id}_equipment_quantity`]);
+      const quantityMaxValid = await numbersOnly(v[`repeating_equipment_${id}_equipment_quantity_max`]);
+      const uses = usesValid ? int(v[`repeating_equipment_${id}_equipment_current`]) : v[`repeating_equipment_${id}_equipment_current`];
+      const usesMax = usesMaxValid ? int(v[`repeating_equipment_${id}_equipment_current_max`]) : v[`repeating_equipment_${id}_equipment_current_max`];
+      const currentUses = equipmentTracking === 1 && usesValid && uses >= 0 ? uses - 1 : uses; // allow negative for roll template
+      const quantity = quantityValid ? float(v[`repeating_equipment_${id}_equipment_quantity`]) : v[`repeating_equipment_${id}_equipment_quantity`];
+      const quantityMax = quantityMaxValid ? float(v[`repeating_equipment_${id}_equipment_quantity_max`]) : v[`repeating_equipment_${id}_equipment_quantity_max`];
+      const currentQuantity = equipmentTracking === 2 && quantityValid && quantity >= 0 ? quantity - 1 : quantity; // allow negative for roll template
+      const roll = await startRoll(roll_string);
+      // console.log(roll);
+      if (equipmentTracking === 0) {
+        // console.log(`Equipment NONE Equipment and/or Row Not Tracked`);
+        finishRoll(roll.rollId, {
+          //'name of key': 'computed value'
+          uses: uses,
+          usesMax: usesMax,
+          quantity: quantity,
+          quantityMax: quantityMax,
+          usesTracking: 0,
+          quantityTracking: 0,
+        });
+      } else if (equipmentTracking === 1) {
+        // console.log(`Equipment USES quantityValid:${quantityValid} quantityMaxValid:${quantityMaxValid} equipmentTracking:${equipmentTracking} current:${uses}`);
+        finishRoll(roll.rollId, {
+          //'name of key': 'computed value'
+          uses: currentUses, // allow negative for roll template
+          usesMax: usesMax,
+          quantity: quantity,
+          quantityMax: quantityMax,
+          usesTracking: 1,
+          quantityTracking: 0, // show raw
+        });
+        output[`repeating_equipment_${id}_equipment_current`] = usesValid ? Math.max(0, currentUses) : currentUses; // prevents setting a negative value
+        output[`repeating_equipment_${id}_equipment_current_max`] = usesMax;
+        await setAttrsAsync(output, {silent: true});
+      } else if (equipmentTracking === 2) {
+        // console.log(`Equipment QUANTITY usesValid:${usesValid} usesMaxValid:${usesMaxValid} equipmentTracking:${equipmentTracking} quantity:${quantity}`);
+        finishRoll(roll.rollId, {
+          uses: uses,
+          usesMax: usesMax,
+          quantity: currentQuantity, // allow negative for roll template
+          quantityMax: quantityMax,
+          usesTracking: 0,
+          quantityTracking: 1,
+        });
+        output[`repeating_equipment_${id}_equipment_quantity`] = quantityValid ? Math.max(0, currentQuantity) : currentQuantity; // prevents setting a negative value
+        output[`repeating_equipment_${id}_equipment_quantity_max`] = quantityMax;
+        await setAttrsAsync(output, {silent: true});
+        await sumEquipmentWeight();
+      } else {
+        // equipmentTracking value not recognized use None
+        finishRoll(roll.rollId, {
+          //'name of key': 'computed value'
+          uses: uses,
+          usesMax: usesMax,
+          quantity: quantity,
+          quantityMax: quantityMax,
+          usesTracking: 0,
+          quantityTracking: 0,
+        });
+      }
+    } else if (trigger.includes('ability-roll-button') || trigger.includes('ability-npc-roll-button')) {
+      const abilityTracking = int(v[`repeating_ability_${id}_ability_tracking`]);
+      const usesValid = await numbersOnly(v[`repeating_ability_${id}_ability_current`]);
+      const usesMaxValid = await numbersOnly(v[`repeating_ability_${id}_ability_current_max`]);
+      const uses = usesValid ? int(v[`repeating_ability_${id}_ability_current`]) : v[`repeating_ability_${id}_ability_current`];
+      const usesMax = usesMaxValid ? int(v[`repeating_ability_${id}_ability_current_max`]) : v[`repeating_ability_${id}_ability_current_max`];
+      const currentUses = abilityTracking === 1 && usesValid && uses >= 0 ? uses - 1 : uses; // allow negative for roll template
+      console.log(`Ability USES abilityTracking:${abilityTracking} current:${uses}`);
+      const roll = await startRoll(roll_string);
+      // console.log(roll);
+      finishRoll(roll.rollId, {
+        uses: currentUses,
+        usesMax: usesMax,
+        usesTracking: abilityTracking,
+      });
+
+      if (abilityTracking === 1) {
+        output[`repeating_ability_${id}_ability_current`] = usesValid ? Math.max(0, currentUses) : currentUses; // prevents setting a negative value
+        await setAttrsAsync(output, {silent: true});
+      }
+    } else {
+      // NORMAL ROLL NO SPECIAL HANDLING NEEDED
+      // console.log(`Normal roll - No special handling`);
+      const roll = await startRoll(roll_string);
+      // console.log(roll);
+      finishRoll(roll.rollId);
+    }
+  },
+);
+
+// apply .readonly-span class directly input
+const toggleReadonlyClass = async (attr) => {
+  const v = await getAttrsAsync([`${attr}`]);
+  const isReadonly = int(v[`${attr}`]);
+  const classFromAttr = attr.replaceAll('_', '-');
+  if (isReadonly) {
+    $20(`.${classFromAttr}`).addClass('readonly-span');
+  } else {
+    $20(`.${classFromAttr}`).removeClass('readonly-span');
+  }
+};
+
+on('sheet:opened change:sync_hp_flag', async (eventInfo) => {
+  const attr = 'sync_hp_flag';
+  await toggleReadonlyClass(attr);
+});
+
+on('sheet:opened change:sync_ac_flag', async (eventInfo) => {
+  const attr = 'sync_ac_flag';
+  await toggleReadonlyClass(attr);
+});
+
+// Handles sheet mode (PC/Monster)
+// Sets class (.show-pc, .show-monster, or .show-settings)
+on('sheet:opened change:toggle_npc change:is_npc', async (eventInfo) => {
+  const v = await getAttrsAsync(['toggle_npc', 'is_npc']);
+  const isMonster = int(v.is_npc) === 1;
+  let primaryTab = int(v.toggle_npc);
+  // sync active/current tab
+  if (eventInfo?.sourceAttribute === 'is_npc') {
+    primaryTab = isMonster ? 1 : 0;
+    await setAttrsAsync({toggle_npc: primaryTab}, {silent: true});
+  }
+  // Determine current .wrapper class
+  let currentClass = '';
+  // currentClass = primaryTab === 99 ? 'show-settings' : isMonster && primaryTab === 1 ? 'show-monster' : 'show-pc';
+  if (isMonster) {
+    if (primaryTab === 0) {
+      currentClass = 'show-pc';
+    } else if (primaryTab === 1) {
+      currentClass = 'show-monster';
+    } else if (primaryTab === 99) {
+      currentClass = 'show-settings';
+    }
+  } else {
+    if (primaryTab !== 99) {
+      currentClass = 'show-pc';
+    } else {
+      currentClass = 'show-settings';
+    }
+  }
+  // remove all classes, then set the current class
+  $20('.wrapper').removeClass('show-pc show-monster show-settings').addClass(currentClass);
 });
